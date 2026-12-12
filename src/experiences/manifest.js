@@ -6,6 +6,8 @@ import {
   ClassicScheduleIcon,
   SimulationIcon,
   SimpleFormIcon,
+  PeopleGatherIcon,
+  StepHintsIcon,
 } from "../shared/icons";
 
 const EXPERIENCES = [
@@ -103,6 +105,18 @@ const EXPERIENCES = [
     category: "scenario",
     load: () => import("./scheduling/S01Simulation.jsx"),
   },
+  {
+    id: "step-hints",
+    title: "Step Hints: What's Next",
+    description: "Plan a Gathering as it is on staging, with three ways to tell people what comes after this step. Switch variants and steps from the panel.",
+    app: "peoplegather",
+    icon: StepHintsIcon,
+    status: "active",
+    persona: "host",
+    category: "demo",
+    isExploration: true,
+    load: () => import("./peoplegather/StepHintsExperience.jsx"),
+  },
 ];
 
 export const APPS = [
@@ -112,6 +126,14 @@ export const APPS = [
     tagline: "Smart group scheduling",
     description: "Organize gatherings with quorum-based confirmation, location matching, and overflow support.",
     icon: CalendarClockIcon,
+    status: "active",
+  },
+  {
+    id: "peoplegather",
+    name: "PeopleGather.ing",
+    tagline: "Prototypes of the live app",
+    description: "Experiments on the current app (staging.peoplegather.ing), styled to match it: sage, Lora and DM Sans, dark mode.",
+    icon: PeopleGatherIcon,
     status: "active",
   },
   {

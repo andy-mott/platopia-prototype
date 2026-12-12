@@ -9,6 +9,7 @@ Platopia is a **platform** that hosts multiple apps for organizing group experie
 | App | Description | Status |
 |---|---|---|
 | **Quorum** | Smart group scheduling — organize gatherings with quorum-based confirmation, location matching, and overflow support | Active |
+| **PeopleGather.ing** | Prototypes of the live app (Shortwave repo, staging.peoplegather.ing), styled to match it | Active |
 | **Trellis** | Content discovery — surface and share interesting content with your community | Coming Soon |
 
 ## Architecture: Platform → App → Experience
@@ -53,6 +54,9 @@ src/
       InviteeExperience.jsx
       InviteeCalendarExperience.jsx
       HostCombinedForm.jsx
+    peoplegather/
+      theme.js                ← live-app look: PG colors, fonts, radii
+      StepHintsExperience.jsx
     messaging/                 ← empty scaffold
     social/                    ← empty scaffold
 ```
@@ -76,6 +80,15 @@ src/
 - **Self-contained experiences** — each experience file owns its own state and styles
 - **`onBack` prop contract** — every experience receives `onBack` for navigation back to its app page
 - **Lazy loading** — experiences are code-split via `React.lazy()` + dynamic `import()`
+
+## PeopleGather.ing experiences
+
+These prototype changes to the app that is actually being built (repo `Codename-Shortwave/shortwave`). Keep them looking like the live app:
+
+- Import colors, fonts and radii from `src/experiences/peoplegather/theme.js` and call `loadPgFonts()` on mount.
+- Use the app's words (Gathering, Location, Time, organizer, RSVP), not Quorum-prototype terms like host or availability sets.
+- Mirror real copy from the Shortwave repo where a screen already exists, and note the source file in a comment.
+- Put prototype controls (variant switchers) in a clearly separate panel so screenshots of the app area stay clean.
 
 ## Quorum: Core Design Principles
 

@@ -112,3 +112,20 @@ export const CombinedFormIcon = () => (
     <path d="M21 18V16" stroke={COLORS.blueLight} strokeWidth="1.5" strokeLinecap="round"/>
   </svg>
 );
+
+export const PeopleGatherIcon = () => (
+  <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+    <circle cx="16" cy="9" r="4" fill="#88a59e"/>
+    <circle cx="8" cy="20" r="4" fill="#d6aa8d"/>
+    <circle cx="24" cy="20" r="4" fill="#a099b8"/>
+    <path d="M16 13.5V16M11 18.5L13.5 17M21 18.5L18.5 17" stroke="#88a59e" strokeWidth="2" strokeLinecap="round"/>
+  </svg>
+);
+
+export const StepHintsIcon = () => (
+  <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+    <rect x="3" y="13" width="10" height="6" rx="3" fill="#88a59e"/>
+    <circle cx="19" cy="16" r="3" fill="#88a59e" opacity="0.5"/>
+    <circle cx="27" cy="16" r="3" fill="#88a59e" opacity="0.3"/>
+  </svg>
+);
