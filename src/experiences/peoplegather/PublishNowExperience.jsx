@@ -10,6 +10,29 @@ import { PG, PG_FONTS, PG_RADIUS, loadPgFonts } from "./theme";
 
 const INVITE_URL = "https://peoplegather.ing/g/board-games-7kq2";
 
+// Two codes, told apart at a glance: color, center badge and words all change.
+// Check-in feeds the Attendance List, which the app keeps separate from RSVPs.
+const QR_MODES = {
+  invite: {
+    tab: "Invite",
+    url: INVITE_URL,
+    color: PG.primary,
+    title: "Scan to join",
+    hint: "Hold up your phone at the coffee shop, the trailhead, the meeting. Tap to make it bigger.",
+    bigHint: "Point a phone camera here to join",
+    badge: "plus",
+  },
+  checkin: {
+    tab: "Check in",
+    url: `${INVITE_URL}/here`,
+    color: PG.secondary,
+    title: "Scan to check in",
+    hint: "Show this at the door on the day. People who scan are marked as here, RSVP or not.",
+    bigHint: "Point a phone camera here to check in",
+    badge: "check",
+  },
+};
+
 const SUGGESTED_TIMES = [
   "Fri, Jan 9 · 7:00 to 10:00 PM",
   "Sat, Jan 10 · 2:00 to 5:00 PM",
@@ -208,7 +231,9 @@ function CodeScreen({ onBack, onConfirm }) {
 function PublishedScreen({ title, location, times, details, posts, onOpenDiscussion }) {
   const [copied, setCopied] = useState(false);
   const [bigQr, setBigQr] = useState(false);
-  const qr = useQrSvg(INVITE_URL);
+  const [mode, setMode] = useState("invite");
+  const m = QR_MODES[mode];
+  const qr = useQrSvg(m.url);
   const message = `Join me: ${title} ${INVITE_URL}`;
 
   return (
@@ -217,13 +242,29 @@ function PublishedScreen({ title, location, times, details, posts, onOpenDiscuss
       <h1 style={s.h1}>{title}</h1>
       <p style={s.sub}>Invite people however suits: show the code, or send the link.</p>
 
-      <button type="button" style={s.qrCard} onClick={() => setBigQr(true)} aria-label="Show the code full screen">
-        <span style={s.qrBox} dangerouslySetInnerHTML={{ __html: qr }} />
-        <span style={s.qrText}>
-          <span style={s.qrTitle}>Scan to join</span>
-          <span style={s.qrHint}>Hold up your phone at the coffee shop, the trailhead, the meeting. Tap to make it bigger.</span>
-        </span>
-      </button>
+      <div style={{ ...s.qrCard, cursor: "default", display: "block" }}>
+        <div style={s.segment} role="tablist" aria-label="Which code">
+          {Object.entries(QR_MODES).map(([id, q]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={id === mode}
+              style={id === mode ? { ...s.segBtnOn, background: q.color } : s.segBtn}
+              onClick={() => setMode(id)}
+            >
+              {q.tab}
+            </button>
+          ))}
+        </div>
+        <button type="button" style={s.qrRow} onClick={() => setBigQr(true)} aria-label="Show the code full screen">
+          <QrWithBadge svg={qr} mode={m} size={112} />
+          <span style={s.qrText}>
+            <span style={{ ...s.qrTitle, color: m.color }}>{m.title}</span>
+            <span style={s.qrHint}>{m.hint}</span>
+          </span>
+        </button>
+      </div>
 
       <div style={s.shareRow}>
         <button type="button" style={{ ...s.primaryBtn, flex: 1 }} onClick={() => setCopied(true)}>
@@ -262,7 +303,7 @@ function PublishedScreen({ title, location, times, details, posts, onOpenDiscuss
         </button>
       </div>
 
-      {bigQr && <BigQr title={title} qr={qr} onClose={() => setBigQr(false)} />}
+      {bigQr && <BigQr title={title} qr={qr} mode={m} onClose={() => setBigQr(false)} />}
     </>
   );
 }
@@ -380,21 +421,48 @@ function Post({ post, onReply }) {
   );
 }
 
-function BigQr({ title, qr, onClose }) {
+function BigQr({ title, qr, mode, onClose }) {
   return (
     <button type="button" style={s.bigQrOverlay} onClick={onClose} aria-label="Close the code">
+      <span style={{ ...s.modePill, background: mode.color }}>{mode.tab}</span>
       <span style={s.bigQrTitle}>{title}</span>
-      <span style={s.bigQrBox} dangerouslySetInnerHTML={{ __html: qr }} />
-      <span style={s.bigQrHint}>Point a phone camera here to join</span>
+      <QrWithBadge svg={qr} mode={mode} size="min(80vw, 360px)" big />
+      <span style={s.bigQrHint}>{mode.bigHint}</span>
       <span style={s.bigQrClose}>Tap anywhere to close</span>
     </button>
+  );
+}
+
+function QrWithBadge({ svg, mode, size, big }) {
+  return (
+    <span style={{ ...s.qrFrame, width: size, height: size, borderColor: mode.color, borderWidth: big ? 8 : 5, padding: big ? 10 : 5 }}>
+      <span style={s.qrSvg} dangerouslySetInnerHTML={{ __html: svg }} />
+      <span style={{ ...s.qrBadge, background: mode.color }}>
+        <BadgeIcon kind={mode.badge} />
+      </span>
+    </span>
+  );
+}
+
+function BadgeIcon({ kind }) {
+  const common = { width: "60%", height: "60%", viewBox: "0 0 24 24", fill: "none", stroke: PG.primaryText, strokeWidth: 3, strokeLinecap: "round", strokeLinejoin: "round" };
+  if (kind === "check")
+    return (
+      <svg {...common}>
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+    );
+  return (
+    <svg {...common}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
   );
 }
 
 function useQrSvg(url) {
   const [svg, setSvg] = useState("");
   useEffect(() => {
-    QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: PG.page, light: "#f4f1ec" } }).then(setSvg);
+    QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "H", color: { dark: PG.page, light: "#f4f1ec" } }).then(setSvg);
   }, [url]);
   return svg;
 }
@@ -526,8 +594,15 @@ const s = {
   backBtn: { background: "transparent", color: PG.text, border: `1px solid ${PG.cardBorder}`, borderRadius: PG_RADIUS.button, height: 48, padding: "0 22px", fontSize: 16, fontFamily: PG_FONTS.body, cursor: "pointer" },
   textBtn: { background: "transparent", color: PG.primary, border: "none", height: 48, padding: "0 8px", fontSize: 16, fontWeight: 500, fontFamily: PG_FONTS.body, cursor: "pointer", marginRight: "auto" },
   footnote: { margin: "12px 0 0", fontSize: 13, color: PG.textMuted, textAlign: "right" },
+  segment: { display: "inline-flex", gap: 4, padding: 4, borderRadius: 999, background: PG.tileIcon, marginBottom: 12 },
+  segBtn: { border: "none", background: "transparent", color: PG.textMuted, borderRadius: 999, padding: "8px 16px", fontSize: 14, fontWeight: 500, fontFamily: PG_FONTS.body, cursor: "pointer", minHeight: 36 },
+  segBtnOn: { border: "none", color: PG.primaryText, borderRadius: 999, padding: "8px 16px", fontSize: 14, fontWeight: 600, fontFamily: PG_FONTS.body, cursor: "pointer", minHeight: 36 },
+  qrRow: { width: "100%", display: "flex", gap: 16, alignItems: "center", background: "transparent", border: "none", padding: 0, color: PG.text, cursor: "pointer", fontFamily: PG_FONTS.body, textAlign: "left" },
+  qrFrame: { position: "relative", flex: "0 0 auto", boxSizing: "border-box", display: "block", background: "#f4f1ec", borderStyle: "solid", borderRadius: 18, lineHeight: 0 },
+  qrSvg: { display: "block", width: "100%", height: "100%" },
+  qrBadge: { position: "absolute", left: "50%", top: "50%", width: "22%", height: "22%", transform: "translate(-50%, -50%)", borderRadius: "28%", border: "3px solid #f4f1ec", display: "grid", placeItems: "center", boxSizing: "content-box" },
+  modePill: { color: PG.primaryText, fontSize: 14, fontWeight: 600, padding: "6px 14px", borderRadius: 999 },
   qrCard: { marginTop: 22, width: "100%", display: "flex", gap: 16, alignItems: "center", background: PG.tile, border: "none", borderRadius: PG_RADIUS.tile, padding: 14, color: PG.text, cursor: "pointer", fontFamily: PG_FONTS.body, textAlign: "left" },
-  qrBox: { flex: "0 0 auto", width: 112, height: 112, borderRadius: 14, overflow: "hidden", background: "#f4f1ec", display: "block", lineHeight: 0 },
   qrText: { display: "block" },
   qrTitle: { display: "block", fontSize: 17, fontWeight: 600 },
   qrHint: { display: "block", fontSize: 14, color: PG.textMuted, marginTop: 4, lineHeight: 1.4 },
@@ -541,7 +616,6 @@ const s = {
   replyBar: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 14, color: PG.textMuted, marginBottom: 8 },
   bigQrOverlay: { position: "fixed", inset: 0, zIndex: 50, background: PG.page, border: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, padding: 24, color: PG.text, fontFamily: PG_FONTS.body, cursor: "pointer" },
   bigQrTitle: { fontFamily: PG_FONTS.heading, fontSize: 28, fontWeight: 600, textAlign: "center" },
-  bigQrBox: { width: "min(80vw, 360px)", aspectRatio: "1", borderRadius: 24, overflow: "hidden", background: "#f4f1ec", display: "block", lineHeight: 0, padding: 12, boxSizing: "border-box" },
   bigQrHint: { fontSize: 16, color: PG.textMuted },
   bigQrClose: { fontSize: 13, color: PG.textMuted, opacity: 0.7 },
   preview: { marginTop: 16, background: PG.muted, borderRadius: 22, padding: "6px 20px 18px" },
