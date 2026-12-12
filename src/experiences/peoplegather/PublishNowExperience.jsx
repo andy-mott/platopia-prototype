@@ -1,0 +1,375 @@
+import { useEffect, useState } from "react";
+import { PG, PG_FONTS, PG_RADIUS, loadPgFonts } from "./theme";
+
+// One-screen Plan a Gathering: What, Where and When are enough to publish.
+// Details become optional extras on the same screen instead of their own step.
+// Field copy mirrors shortwave webapp/app/gatherings/new-gathering-page.tsx and detail-fields.tsx.
+
+const SUGGESTED_TIMES = [
+  "Fri, Jan 9 · 7:00 to 10:00 PM",
+  "Sat, Jan 10 · 2:00 to 5:00 PM",
+  "Sun, Jan 11 · 1:00 to 4:00 PM",
+];
+
+const DETAILS = [
+  {
+    id: "description",
+    addLabel: "Add a description",
+    label: "Description",
+    hint: "What to expect, what to bring.",
+    placeholder: "We’ll eat, talk, and stay until the sun goes down.",
+    icon: "text",
+  },
+  {
+    id: "gettingThere",
+    addLabel: "Add how to get there",
+    label: "Getting there",
+    hint: "An address, directions, or where to meet. Only people you let in see it.",
+    placeholder: "Come in by the north gate and look for the red blanket.",
+    icon: "pin",
+  },
+];
+
+export default function PublishNowExperience() {
+  const [organizer, setOrganizer] = useState("new");
+  const [screen, setScreen] = useState("plan");
+  const [title, setTitle] = useState("Board games at Andy's");
+  const [location, setLocation] = useState("Kingfield, Minneapolis");
+  const [times, setTimes] = useState([SUGGESTED_TIMES[0]]);
+  const [showDetails, setShowDetails] = useState(false);
+  const [details, setDetails] = useState({});
+
+  useEffect(loadPgFonts, []);
+
+  const ready = title.trim() !== "" && location.trim() !== "" && times.length > 0;
+  const reset = () => {
+    setScreen("plan");
+    setShowDetails(false);
+    setDetails({});
+  };
+  const publish = () => setScreen(organizer === "new" ? "organizer" : "published");
+
+  return (
+    <div style={s.page}>
+      <header style={s.topBar}>
+        <span style={s.wordmark}>Quorum</span>
+        <span style={s.signIn}>{organizer === "signed-in" ? "Andy" : "Sign in"}</span>
+      </header>
+
+      <main style={s.main}>
+        <section style={s.card}>
+          {screen === "plan" && (
+            <PlanScreen
+              title={title}
+              setTitle={setTitle}
+              location={location}
+              setLocation={setLocation}
+              times={times}
+              setTimes={setTimes}
+              showDetails={showDetails}
+              setShowDetails={setShowDetails}
+              details={details}
+              setDetails={setDetails}
+              ready={ready}
+              onPublish={publish}
+            />
+          )}
+          {screen === "organizer" && (
+            <OrganizerScreen onBack={() => setScreen("plan")} onSend={() => setScreen("code")} />
+          )}
+          {screen === "code" && (
+            <CodeScreen onBack={() => setScreen("organizer")} onConfirm={() => setScreen("published")} />
+          )}
+          {screen === "published" && (
+            <PublishedScreen title={title} location={location} times={times} details={details} />
+          )}
+        </section>
+      </main>
+
+      <Controls organizer={organizer} setOrganizer={setOrganizer} onReset={reset} screen={screen} />
+    </div>
+  );
+}
+
+function PlanScreen(props) {
+  const { title, setTitle, location, setLocation, times, setTimes, showDetails, setShowDetails, details, setDetails, ready, onPublish } = props;
+  const nextSuggestion = SUGGESTED_TIMES.find((t) => !times.includes(t));
+
+  return (
+    <>
+      <h1 style={s.h1}>Plan a Gathering</h1>
+      <p style={s.sub}>What's happening, where, and when could it be?</p>
+
+      <Field label="What" value={title} onChange={setTitle} placeholder="Board games, a walk around the lake…" />
+      <Field label="Where" value={location} onChange={setLocation} placeholder="A park, a café, my place…" />
+
+      <p style={s.label}>When</p>
+      <div style={{ display: "grid", gap: 8 }}>
+        {times.map((t) => (
+          <div key={t} style={s.timeRow}>
+            <span>{t}</span>
+            <button type="button" style={s.removeBtn} aria-label={`Remove ${t}`} onClick={() => setTimes(times.filter((x) => x !== t))}>
+              ×
+            </button>
+          </div>
+        ))}
+        {nextSuggestion && (
+          <Tile
+            title={times.length === 0 ? "Add a time" : "Add another time"}
+            hint={times.length === 0 ? "One time if it's settled, or a few for people to choose from." : "Give people a few to choose from."}
+            onClick={() => setTimes([...times, nextSuggestion])}
+          />
+        )}
+      </div>
+
+      {showDetails && (
+        <div style={{ display: "grid", gap: 14, marginTop: 26 }}>
+          {DETAILS.map((d) =>
+            details[d.id] === undefined ? (
+              <Tile key={d.id} title={d.addLabel} hint={d.hint} icon={d.icon} onClick={() => setDetails({ ...details, [d.id]: "" })} />
+            ) : (
+              <label key={d.id} style={{ display: "block" }}>
+                <span style={{ ...s.label, marginTop: 0 }}>{d.label}</span>
+                <textarea
+                  style={s.textarea}
+                  value={details[d.id]}
+                  placeholder={d.placeholder}
+                  onChange={(e) => setDetails({ ...details, [d.id]: e.target.value })}
+                />
+              </label>
+            )
+          )}
+        </div>
+      )}
+
+      <div style={s.actions}>
+        {!showDetails && (
+          <button type="button" style={s.textBtn} onClick={() => setShowDetails(true)}>
+            + Add more details
+          </button>
+        )}
+        <button type="button" style={ready ? s.primaryBtn : s.primaryBtnOff} disabled={!ready} onClick={onPublish}>
+          Publish
+        </button>
+      </div>
+      <p style={s.footnote}>You can add or change details after it's published.</p>
+    </>
+  );
+}
+
+function OrganizerScreen({ onBack, onSend }) {
+  return (
+    <>
+      <h1 style={s.h1}>Publish your Gathering</h1>
+      <p style={s.sub}>Add your name and number. We'll text you a code to confirm the number.</p>
+      <Field label="Your name" defaultValue="Andy" />
+      <Field label="Phone number" defaultValue="(612) 555-0142" />
+      <div style={s.actions}>
+        <button type="button" style={s.backBtn} onClick={onBack}>
+          Back
+        </button>
+        <button type="button" style={s.primaryBtn} onClick={onSend}>
+          Text me a code
+        </button>
+      </div>
+      <p style={s.footnote}>Only the first time. After this, Publish is one tap on this device.</p>
+    </>
+  );
+}
+
+function CodeScreen({ onBack, onConfirm }) {
+  return (
+    <>
+      <h1 style={s.h1}>Enter your code</h1>
+      <p style={s.sub}>We texted a 6-digit code to (612) 555-0142.</p>
+      <Field label="Code" defaultValue="482 913" />
+      <div style={s.actions}>
+        <button type="button" style={s.backBtn} onClick={onBack}>
+          Back
+        </button>
+        <button type="button" style={s.primaryBtn} onClick={onConfirm}>
+          Publish
+        </button>
+      </div>
+    </>
+  );
+}
+
+function PublishedScreen({ title, location, times, details }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <>
+      <p style={s.kicker}>It's live</p>
+      <h1 style={s.h1}>{title}</h1>
+      <p style={s.sub}>Share the link to invite people. You can add details any time.</p>
+
+      <div style={s.linkRow}>
+        <span style={s.link}>peoplegather.ing/g/board-games-7kq2</span>
+        <button type="button" style={s.copyBtn} onClick={() => setCopied(true)}>
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+
+      <article style={s.preview}>
+        <p style={s.previewHeading}>Where</p>
+        <p style={s.previewBody}>{location}</p>
+        <p style={s.previewHeading}>When</p>
+        {times.map((t) => (
+          <p key={t} style={s.previewBody}>
+            {t}
+          </p>
+        ))}
+        {details.description ? (
+          <>
+            <p style={s.previewHeading}>About it</p>
+            <p style={s.previewBody}>{details.description}</p>
+          </>
+        ) : null}
+      </article>
+
+      <div style={s.actions}>
+        <button type="button" style={s.backBtn}>
+          Add details
+        </button>
+        <button type="button" style={s.primaryBtn}>
+          Share
+        </button>
+      </div>
+    </>
+  );
+}
+
+function Field({ label, value, onChange, defaultValue, placeholder }) {
+  const controlled = onChange ? { value, onChange: (e) => onChange(e.target.value) } : { defaultValue };
+  return (
+    <label style={{ display: "block", marginTop: 24 }}>
+      <span style={{ ...s.label, marginTop: 0 }}>{label}</span>
+      <input style={s.input} placeholder={placeholder} {...controlled} />
+    </label>
+  );
+}
+
+function Tile({ title, hint, icon = "calendar", onClick }) {
+  return (
+    <button type="button" style={s.tile} onClick={onClick}>
+      <span style={s.tileIcon}>
+        <TileIcon kind={icon} />
+      </span>
+      <span style={{ textAlign: "left" }}>
+        <span style={s.tileTitle}>{title}</span>
+        <span style={s.tileHint}>{hint}</span>
+      </span>
+    </button>
+  );
+}
+
+function TileIcon({ kind }) {
+  const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: PG.primary, strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" };
+  if (kind === "text")
+    return (
+      <svg {...common}>
+        <path d="M5 7h14M5 12h14M5 17h9" />
+      </svg>
+    );
+  if (kind === "pin")
+    return (
+      <svg {...common}>
+        <path d="M12 21s-6-5.5-6-11a6 6 0 1 1 12 0c0 5.5-6 11-6 11z" />
+        <circle cx="12" cy="10" r="2.2" />
+      </svg>
+    );
+  return (
+    <svg {...common}>
+      <rect x="4" y="5" width="16" height="15" rx="2.5" />
+      <path d="M4 10h16M9 3v4M15 3v4M12 13v4M10 15h4" />
+    </svg>
+  );
+}
+
+function Controls({ organizer, setOrganizer, onReset, screen }) {
+  const options = [
+    { id: "new", name: "First-time organizer" },
+    { id: "signed-in", name: "Returning, this device" },
+  ];
+  return (
+    <aside style={s.controls}>
+      <div style={s.controlsRow}>
+        <span style={s.controlsTitle}>Publish right away</span>
+        <button type="button" style={s.chip} onClick={onReset}>
+          {screen === "plan" ? "Reset" : "Start over"}
+        </button>
+      </div>
+      <div style={s.chips}>
+        {options.map((o) => (
+          <button key={o.id} type="button" onClick={() => setOrganizer(o.id)} style={o.id === organizer ? s.chipOn : s.chip}>
+            {o.name}
+          </button>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
+const chip = {
+  border: `1px solid ${PG.cardBorder}`,
+  background: "transparent",
+  color: PG.textMuted,
+  borderRadius: 999,
+  padding: "6px 12px",
+  fontSize: 13,
+  fontFamily: PG_FONTS.body,
+  cursor: "pointer",
+  whiteSpace: "nowrap",
+};
+
+const primaryBtn = {
+  background: PG.primary,
+  color: PG.primaryText,
+  border: "none",
+  borderRadius: PG_RADIUS.button,
+  height: 48,
+  padding: "0 30px",
+  fontSize: 16,
+  fontWeight: 500,
+  fontFamily: PG_FONTS.body,
+  cursor: "pointer",
+};
+
+const s = {
+  page: { minHeight: "100vh", background: PG.page, color: PG.text, fontFamily: PG_FONTS.body, paddingBottom: 150 },
+  topBar: { maxWidth: 560, margin: "0 auto", padding: "64px 22px 0", display: "flex", justifyContent: "space-between", alignItems: "baseline" },
+  wordmark: { fontFamily: PG_FONTS.heading, fontSize: 22, fontWeight: 600, color: PG.primary },
+  signIn: { fontSize: 15, fontWeight: 500, color: PG.primary },
+  main: { maxWidth: 560, margin: "0 auto", padding: "30px 14px" },
+  card: { background: PG.card, border: `1px solid ${PG.cardBorder}`, borderRadius: PG_RADIUS.card, padding: 26, display: "flex", flexDirection: "column" },
+  kicker: { margin: "0 0 8px", fontSize: 14, color: PG.primary, fontWeight: 500 },
+  h1: { fontFamily: PG_FONTS.heading, fontSize: 30, fontWeight: 600, margin: 0, lineHeight: 1.2 },
+  sub: { margin: "8px 0 0", fontSize: 16, color: PG.textMuted, lineHeight: 1.5 },
+  label: { display: "block", fontSize: 14, color: PG.textMuted, margin: "24px 0 10px" },
+  input: { width: "100%", boxSizing: "border-box", height: 50, background: PG.input, border: `1px solid ${PG.inputBorder}`, borderRadius: PG_RADIUS.input, color: PG.text, padding: "0 16px", fontSize: 16, fontFamily: PG_FONTS.body, outline: "none" },
+  textarea: { width: "100%", boxSizing: "border-box", minHeight: 88, background: PG.input, border: `1px solid ${PG.inputBorder}`, borderRadius: PG_RADIUS.input, color: PG.text, padding: "12px 16px", fontSize: 16, fontFamily: PG_FONTS.body, outline: "none", resize: "vertical" },
+  timeRow: { display: "flex", justifyContent: "space-between", alignItems: "center", background: PG.primarySoft, borderRadius: 16, padding: "12px 12px 12px 16px", fontSize: 15 },
+  removeBtn: { background: "transparent", border: "none", color: PG.textMuted, fontSize: 22, lineHeight: 1, cursor: "pointer", padding: "0 6px" },
+  tile: { width: "100%", display: "flex", gap: 16, alignItems: "center", background: PG.tile, border: "none", borderRadius: PG_RADIUS.tile, padding: 16, color: PG.text, cursor: "pointer", fontFamily: PG_FONTS.body },
+  tileIcon: { flex: "0 0 auto", width: 44, height: 44, borderRadius: 14, background: PG.tileIcon, display: "grid", placeItems: "center" },
+  tileTitle: { display: "block", fontSize: 16, fontWeight: 500 },
+  tileHint: { display: "block", fontSize: 14, color: PG.textMuted, marginTop: 3, lineHeight: 1.4 },
+  actions: { paddingTop: 28, display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 12, flexWrap: "wrap" },
+  primaryBtn,
+  primaryBtnOff: { ...primaryBtn, opacity: 0.4, cursor: "not-allowed" },
+  backBtn: { background: "transparent", color: PG.text, border: `1px solid ${PG.cardBorder}`, borderRadius: PG_RADIUS.button, height: 48, padding: "0 22px", fontSize: 16, fontFamily: PG_FONTS.body, cursor: "pointer" },
+  textBtn: { background: "transparent", color: PG.primary, border: "none", height: 48, padding: "0 8px", fontSize: 16, fontWeight: 500, fontFamily: PG_FONTS.body, cursor: "pointer", marginRight: "auto" },
+  footnote: { margin: "12px 0 0", fontSize: 13, color: PG.textMuted, textAlign: "right" },
+  linkRow: { marginTop: 20, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: PG.input, border: `1px solid ${PG.cardBorder}`, borderRadius: PG_RADIUS.input, padding: "8px 8px 8px 16px" },
+  link: { fontSize: 15, color: PG.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  copyBtn: { ...chip, color: PG.text, borderColor: PG.primary },
+  preview: { marginTop: 16, background: PG.muted, borderRadius: 22, padding: "6px 20px 18px" },
+  previewHeading: { margin: "14px 0 4px", fontSize: 13, color: PG.textMuted },
+  previewBody: { margin: "2px 0", fontSize: 16 },
+  controls: { position: "fixed", left: "50%", bottom: 16, transform: "translateX(-50%)", width: "min(560px, calc(100% - 24px))", boxSizing: "border-box", background: "rgba(20,19,17,0.94)", border: `1px dashed ${PG.tertiary}`, borderRadius: 18, padding: "10px 12px", display: "grid", gap: 8, backdropFilter: "blur(8px)" },
+  controlsRow: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  controlsTitle: { fontSize: 12, letterSpacing: 1, textTransform: "uppercase", color: PG.tertiary },
+  chips: { display: "flex", flexWrap: "wrap", gap: 6 },
+  chip,
+  chipOn: { ...chip, background: PG.primarySoft, color: PG.text, borderColor: PG.primary },
+};

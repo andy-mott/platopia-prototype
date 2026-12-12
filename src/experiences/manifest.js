@@ -117,6 +117,18 @@ const EXPERIENCES = [
     isExploration: true,
     load: () => import("./peoplegather/StepHintsExperience.jsx"),
   },
+  {
+    id: "publish-now",
+    title: "Publish Right Away",
+    description: "One screen: What, Where and When, then Publish. Details are an optional add-on, and returning organizers publish in one tap.",
+    app: "peoplegather",
+    icon: StepHintsIcon,
+    status: "active",
+    persona: "host",
+    category: "demo",
+    isExploration: true,
+    load: () => import("./peoplegather/PublishNowExperience.jsx"),
+  },
 ];
 
 export const APPS = [

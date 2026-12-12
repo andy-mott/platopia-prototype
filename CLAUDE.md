@@ -57,6 +57,7 @@ src/
     peoplegather/
       theme.js                ← live-app look: PG colors, fonts, radii
       StepHintsExperience.jsx
+      PublishNowExperience.jsx
     messaging/                 ← empty scaffold
     social/                    ← empty scaffold
 ```
