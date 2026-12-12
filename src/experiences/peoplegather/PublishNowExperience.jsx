@@ -232,6 +232,7 @@ function PublishedScreen({ title, location, times, details, posts, onOpenDiscuss
   const [copied, setCopied] = useState(false);
   const [bigQr, setBigQr] = useState(false);
   const [mode, setMode] = useState("invite");
+  const [flyer, setFlyer] = useState(false);
   const m = QR_MODES[mode];
   const qr = useQrSvg(m.url);
   const message = `Join me: ${title} ${INVITE_URL}`;
@@ -267,7 +268,7 @@ function PublishedScreen({ title, location, times, details, posts, onOpenDiscuss
       </div>
 
       <div style={s.shareRow}>
-        <button type="button" style={{ ...s.primaryBtn, flex: 1 }} onClick={() => setCopied(true)}>
+        <button type="button" style={{ ...s.primaryBtn, flex: "1 1 100%" }} onClick={() => setCopied(true)}>
           {copied ? "Link copied" : "Share invite link"}
         </button>
         <a style={s.chipLink} href={`sms:?&body=${encodeURIComponent(message)}`}>
@@ -276,6 +277,9 @@ function PublishedScreen({ title, location, times, details, posts, onOpenDiscuss
         <a style={s.chipLink} href={`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(message)}`}>
           Email it
         </a>
+        <button type="button" style={{ ...s.chipLink, background: "transparent", border: "none", cursor: "pointer", fontFamily: PG_FONTS.body }} onClick={() => setFlyer(true)}>
+          Print it
+        </button>
       </div>
 
       <article style={s.preview}>
@@ -303,6 +307,16 @@ function PublishedScreen({ title, location, times, details, posts, onOpenDiscuss
         </button>
       </div>
 
+      {flyer && (
+        <Flyer
+          title={title}
+          location={location}
+          times={times}
+          description={details.description}
+          startMode={mode}
+          onClose={() => setFlyer(false)}
+        />
+      )}
       {bigQr && <BigQr title={title} qr={qr} mode={m} onClose={() => setBigQr(false)} />}
     </>
   );
@@ -421,6 +435,108 @@ function Post({ post, onReply }) {
   );
 }
 
+const PAPER = { bg: "#fbf8f3", ink: "#1b1916", soft: "#6b655c", rule: "#e4ded4" };
+
+function Flyer({ title, location, times, description, startMode, onClose }) {
+  const [kind, setKind] = useState(startMode);
+  const [note, setNote] = useState("");
+  const m = QR_MODES[kind];
+  const qr = useQrSvg(m.url);
+  const isSign = kind === "checkin";
+
+  const print = () => {
+    try {
+      window.print();
+      setNote("If no print dialog opened, this preview can't print here. In the app, Print opens your printer or saves a PDF.");
+    } catch (e) {
+      setNote("This preview can't print here. In the app, Print opens your printer or saves a PDF.");
+    }
+  };
+
+  return (
+    <div style={s.flyerOverlay}>
+      <style>{`@media print {
+        body * { visibility: hidden !important; }
+        #pg-flyer, #pg-flyer * { visibility: visible !important; }
+        #pg-flyer { position: fixed !important; inset: 0 !important; width: 100% !important; max-width: none !important; border-radius: 0 !important; box-shadow: none !important; }
+        @page { size: letter; margin: 0; }
+      }`}</style>
+
+      <div style={s.flyerBar}>
+        <button type="button" style={s.backBtn} onClick={onClose}>
+          Done
+        </button>
+        <div style={s.segment} role="tablist" aria-label="What to print">
+          {[
+            ["invite", "Flyer"],
+            ["checkin", "Door sign"],
+          ].map(([id, name]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={id === kind}
+              style={id === kind ? { ...s.segBtnOn, background: QR_MODES[id].color } : s.segBtn}
+              onClick={() => setKind(id)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <button type="button" style={s.primaryBtn} onClick={print}>
+          Print
+        </button>
+      </div>
+      {note && <p style={s.flyerNote}>{note}</p>}
+
+      <article id="pg-flyer" style={s.paper}>
+        <div style={{ ...s.paperBand, background: m.color }} />
+        <div style={s.paperBody}>
+          <p style={s.paperKicker}>{isSign ? "Welcome" : "You're invited"}</p>
+          <h1 style={s.paperTitle}>{isSign ? "Check in here" : title}</h1>
+          {isSign ? (
+            <p style={s.paperLead}>{title}</p>
+          ) : (
+            <div style={s.paperFacts}>
+              <div>
+                <p style={s.paperLabel}>When</p>
+                {times.map((t) => (
+                  <p key={t} style={s.paperFact}>
+                    {t}
+                  </p>
+                ))}
+                {times.length > 1 && <p style={s.paperSmall}>Pick the times that work for you.</p>}
+              </div>
+              <div>
+                <p style={s.paperLabel}>Where</p>
+                <p style={s.paperFact}>{location}</p>
+              </div>
+            </div>
+          )}
+          {!isSign && description ? <p style={s.paperDesc}>{description}</p> : null}
+
+          <div style={isSign ? s.paperQrSign : s.paperQrRow}>
+            <QrWithBadge svg={qr} mode={m} size={isSign ? "62%" : "44%"} big />
+            <div style={isSign ? { textAlign: "center" } : undefined}>
+              <p style={{ ...s.paperScan, color: PAPER.ink }}>{isSign ? "Scan to check in" : "Scan to join"}</p>
+              <p style={s.paperSmall}>
+                {isSign ? "Point your phone's camera at the code. RSVP or not, you're welcome." : "Point your phone's camera at the code, or visit"}
+              </p>
+              {!isSign && <p style={s.paperUrl}>peoplegather.ing/g/board-games-7kq2</p>}
+            </div>
+          </div>
+        </div>
+        <footer style={s.paperFoot}>
+          <span style={{ fontFamily: PG_FONTS.heading, fontWeight: 600 }}>
+            PeopleGather<span style={{ color: PG.primary }}>.</span>ing
+          </span>
+          <span>Gathering potential</span>
+        </footer>
+      </article>
+    </div>
+  );
+}
+
 function BigQr({ title, qr, mode, onClose }) {
   return (
     <button type="button" style={s.bigQrOverlay} onClick={onClose} aria-label="Close the code">
@@ -435,7 +551,7 @@ function BigQr({ title, qr, mode, onClose }) {
 
 function QrWithBadge({ svg, mode, size, big }) {
   return (
-    <span style={{ ...s.qrFrame, width: size, height: size, borderColor: mode.color, borderWidth: big ? 8 : 5, padding: big ? 10 : 5 }}>
+    <span style={{ ...s.qrFrame, width: size, aspectRatio: "1", borderColor: mode.color, borderWidth: big ? 8 : 5, padding: big ? 10 : 5 }}>
       <span style={s.qrSvg} dangerouslySetInnerHTML={{ __html: svg }} />
       <span style={{ ...s.qrBadge, background: mode.color }}>
         <BadgeIcon kind={mode.badge} />
@@ -601,12 +717,31 @@ const s = {
   qrFrame: { position: "relative", flex: "0 0 auto", boxSizing: "border-box", display: "block", background: "#f4f1ec", borderStyle: "solid", borderRadius: 18, lineHeight: 0 },
   qrSvg: { display: "block", width: "100%", height: "100%" },
   qrBadge: { position: "absolute", left: "50%", top: "50%", width: "22%", height: "22%", transform: "translate(-50%, -50%)", borderRadius: "28%", border: "3px solid #f4f1ec", display: "grid", placeItems: "center", boxSizing: "content-box" },
+  flyerOverlay: { position: "fixed", inset: 0, zIndex: 60, background: PG.page, overflowY: "auto", padding: "16px 14px 40px", boxSizing: "border-box", fontFamily: PG_FONTS.body, color: PG.text },
+  flyerBar: { maxWidth: 640, margin: "0 auto 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" },
+  flyerNote: { maxWidth: 640, margin: "0 auto 12px", fontSize: 13, color: PG.textMuted },
+  paper: { maxWidth: 640, margin: "0 auto", aspectRatio: "8.5 / 11", background: PAPER.bg, color: PAPER.ink, borderRadius: 10, overflow: "hidden", display: "flex", flexDirection: "column", boxShadow: "0 1px 2px rgba(0,0,0,.3), 0 12px 40px rgba(0,0,0,.35)" },
+  paperBand: { height: "3%" },
+  paperBody: { flex: 1, padding: "7% 8% 0", display: "flex", flexDirection: "column", containerType: "inline-size" },
+  paperKicker: { margin: 0, fontSize: "clamp(12px, 3.2cqi, 22px)", color: PAPER.soft, fontWeight: 500 },
+  paperTitle: { margin: "1.5% 0 0", fontFamily: PG_FONTS.heading, fontSize: "clamp(26px, 9cqi, 64px)", lineHeight: 1.05, fontWeight: 600 },
+  paperLead: { margin: "3% 0 0", fontSize: "clamp(15px, 4.4cqi, 30px)", color: PAPER.soft },
+  paperFacts: { marginTop: "5%", display: "grid", gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)", gap: "6%", borderTop: `1px solid ${PAPER.rule}`, paddingTop: "4%" },
+  paperLabel: { margin: 0, fontSize: "clamp(11px, 2.6cqi, 16px)", color: PAPER.soft },
+  paperFact: { margin: "1% 0 0", fontSize: "clamp(13px, 3.6cqi, 24px)", fontWeight: 500, lineHeight: 1.3 },
+  paperDesc: { margin: "4% 0 0", fontSize: "clamp(13px, 3.4cqi, 22px)", lineHeight: 1.45, color: PAPER.ink },
+  paperQrRow: { marginTop: "auto", marginBottom: "6%", display: "flex", alignItems: "center", gap: "6%" },
+  paperQrSign: { marginTop: "auto", marginBottom: "6%", display: "flex", flexDirection: "column", alignItems: "center", gap: "4%" },
+  paperScan: { margin: 0, fontFamily: PG_FONTS.heading, fontSize: "clamp(18px, 6cqi, 40px)", fontWeight: 600 },
+  paperSmall: { margin: "2% 0 0", fontSize: "clamp(11px, 2.8cqi, 18px)", color: PAPER.soft, lineHeight: 1.4 },
+  paperUrl: { margin: "1% 0 0", fontSize: "clamp(11px, 2.8cqi, 18px)", fontWeight: 600, overflowWrap: "anywhere" },
+  paperFoot: { display: "flex", justifyContent: "space-between", padding: "3% 8%", borderTop: `1px solid ${PAPER.rule}`, fontSize: "clamp(11px, 2.6cqi, 16px)", color: PAPER.soft },
   modePill: { color: PG.primaryText, fontSize: 14, fontWeight: 600, padding: "6px 14px", borderRadius: 999 },
   qrCard: { marginTop: 22, width: "100%", display: "flex", gap: 16, alignItems: "center", background: PG.tile, border: "none", borderRadius: PG_RADIUS.tile, padding: 14, color: PG.text, cursor: "pointer", fontFamily: PG_FONTS.body, textAlign: "left" },
   qrText: { display: "block" },
   qrTitle: { display: "block", fontSize: 17, fontWeight: 600 },
   qrHint: { display: "block", fontSize: 14, color: PG.textMuted, marginTop: 4, lineHeight: 1.4 },
-  shareRow: { marginTop: 14, display: "flex", alignItems: "center", gap: 6 },
+  shareRow: { marginTop: 14, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", rowGap: 10, columnGap: 6 },
   chipLink: { color: PG.primary, textDecoration: "none", fontSize: 15, fontWeight: 500, padding: "0 10px", whiteSpace: "nowrap" },
   emptyDiscussion: { marginTop: 22, background: PG.muted, borderRadius: 18, padding: 16 },
   postList: { listStyle: "none", padding: 0, margin: "22px 0 0", display: "grid", gap: 18 },
