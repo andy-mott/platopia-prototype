@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { PG, PG_FONTS, PG_RADIUS, loadPgFonts } from "./theme";
 
 // One-screen Plan a Gathering: What, Where and When are enough to publish.
 // Details become optional extras on the same screen instead of their own step.
-// Field copy mirrors shortwave webapp/app/gatherings/new-gathering-page.tsx and detail-fields.tsx.
+// Field copy mirrors shortwave webapp/app/gatherings/new-gathering-page.tsx and detail-fields.tsx;
+// share buttons mirror share-invite.tsx. The QR code is new: the app doesn't have one yet.
+
+const INVITE_URL = "https://peoplegather.ing/g/board-games-7kq2";
 
 const SUGGESTED_TIMES = [
   "Fri, Jan 9 · 7:00 to 10:00 PM",
@@ -197,17 +201,34 @@ function CodeScreen({ onBack, onConfirm }) {
 
 function PublishedScreen({ title, location, times, details }) {
   const [copied, setCopied] = useState(false);
+  const [bigQr, setBigQr] = useState(false);
+  const qr = useQrSvg(INVITE_URL);
+  const message = `Join me: ${title} ${INVITE_URL}`;
+
   return (
     <>
       <p style={s.kicker}>It's live</p>
       <h1 style={s.h1}>{title}</h1>
-      <p style={s.sub}>Share the link to invite people. You can add details any time.</p>
+      <p style={s.sub}>Invite people however suits: show the code, or send the link.</p>
 
-      <div style={s.linkRow}>
-        <span style={s.link}>peoplegather.ing/g/board-games-7kq2</span>
-        <button type="button" style={s.copyBtn} onClick={() => setCopied(true)}>
-          {copied ? "Copied" : "Copy"}
+      <button type="button" style={s.qrCard} onClick={() => setBigQr(true)} aria-label="Show the code full screen">
+        <span style={s.qrBox} dangerouslySetInnerHTML={{ __html: qr }} />
+        <span style={s.qrText}>
+          <span style={s.qrTitle}>Scan to join</span>
+          <span style={s.qrHint}>Hold up your phone at the coffee shop, the trailhead, the meeting. Tap to make it bigger.</span>
+        </span>
+      </button>
+
+      <div style={s.shareRow}>
+        <button type="button" style={{ ...s.primaryBtn, flex: 1 }} onClick={() => setCopied(true)}>
+          {copied ? "Link copied" : "Share invite link"}
         </button>
+        <a style={s.chipLink} href={`sms:?&body=${encodeURIComponent(message)}`}>
+          Text it
+        </a>
+        <a style={s.chipLink} href={`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(message)}`}>
+          Email it
+        </a>
       </div>
 
       <article style={s.preview}>
@@ -228,15 +249,33 @@ function PublishedScreen({ title, location, times, details }) {
       </article>
 
       <div style={s.actions}>
-        <button type="button" style={s.backBtn}>
-          Add details
-        </button>
-        <button type="button" style={s.primaryBtn}>
-          Share
+        <button type="button" style={s.textBtn}>
+          + Add details
         </button>
       </div>
+
+      {bigQr && <BigQr title={title} qr={qr} onClose={() => setBigQr(false)} />}
     </>
   );
+}
+
+function BigQr({ title, qr, onClose }) {
+  return (
+    <button type="button" style={s.bigQrOverlay} onClick={onClose} aria-label="Close the code">
+      <span style={s.bigQrTitle}>{title}</span>
+      <span style={s.bigQrBox} dangerouslySetInnerHTML={{ __html: qr }} />
+      <span style={s.bigQrHint}>Point a phone camera here to join</span>
+      <span style={s.bigQrClose}>Tap anywhere to close</span>
+    </button>
+  );
+}
+
+function useQrSvg(url) {
+  const [svg, setSvg] = useState("");
+  useEffect(() => {
+    QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: PG.page, light: "#f4f1ec" } }).then(setSvg);
+  }, [url]);
+  return svg;
 }
 
 function Field({ label, value, onChange, defaultValue, placeholder }) {
@@ -360,9 +399,18 @@ const s = {
   backBtn: { background: "transparent", color: PG.text, border: `1px solid ${PG.cardBorder}`, borderRadius: PG_RADIUS.button, height: 48, padding: "0 22px", fontSize: 16, fontFamily: PG_FONTS.body, cursor: "pointer" },
   textBtn: { background: "transparent", color: PG.primary, border: "none", height: 48, padding: "0 8px", fontSize: 16, fontWeight: 500, fontFamily: PG_FONTS.body, cursor: "pointer", marginRight: "auto" },
   footnote: { margin: "12px 0 0", fontSize: 13, color: PG.textMuted, textAlign: "right" },
-  linkRow: { marginTop: 20, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: PG.input, border: `1px solid ${PG.cardBorder}`, borderRadius: PG_RADIUS.input, padding: "8px 8px 8px 16px" },
-  link: { fontSize: 15, color: PG.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  copyBtn: { ...chip, color: PG.text, borderColor: PG.primary },
+  qrCard: { marginTop: 22, width: "100%", display: "flex", gap: 16, alignItems: "center", background: PG.tile, border: "none", borderRadius: PG_RADIUS.tile, padding: 14, color: PG.text, cursor: "pointer", fontFamily: PG_FONTS.body, textAlign: "left" },
+  qrBox: { flex: "0 0 auto", width: 112, height: 112, borderRadius: 14, overflow: "hidden", background: "#f4f1ec", display: "block", lineHeight: 0 },
+  qrText: { display: "block" },
+  qrTitle: { display: "block", fontSize: 17, fontWeight: 600 },
+  qrHint: { display: "block", fontSize: 14, color: PG.textMuted, marginTop: 4, lineHeight: 1.4 },
+  shareRow: { marginTop: 14, display: "flex", alignItems: "center", gap: 6 },
+  chipLink: { color: PG.primary, textDecoration: "none", fontSize: 15, fontWeight: 500, padding: "0 10px", whiteSpace: "nowrap" },
+  bigQrOverlay: { position: "fixed", inset: 0, zIndex: 50, background: PG.page, border: "none", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 20, padding: 24, color: PG.text, fontFamily: PG_FONTS.body, cursor: "pointer" },
+  bigQrTitle: { fontFamily: PG_FONTS.heading, fontSize: 28, fontWeight: 600, textAlign: "center" },
+  bigQrBox: { width: "min(80vw, 360px)", aspectRatio: "1", borderRadius: 24, overflow: "hidden", background: "#f4f1ec", display: "block", lineHeight: 0, padding: 12, boxSizing: "border-box" },
+  bigQrHint: { fontSize: 16, color: PG.textMuted },
+  bigQrClose: { fontSize: 13, color: PG.textMuted, opacity: 0.7 },
   preview: { marginTop: 16, background: PG.muted, borderRadius: 22, padding: "6px 20px 18px" },
   previewHeading: { margin: "14px 0 4px", fontSize: 13, color: PG.textMuted },
   previewBody: { margin: "2px 0", fontSize: 16 },
