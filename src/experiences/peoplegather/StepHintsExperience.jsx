@@ -128,7 +128,7 @@ function PathHeader({ step }) {
 function BasicsStep({ onNext }) {
   return (
     <>
-      <h1 style={s.h1}>Plan a Gathering</h1>
+      <h1 style={s.h1}>Plan a Gather.ing</h1>
       <p style={s.sub}>What's happening, where, and when could it be?</p>
       <Field label="What" defaultValue={SAMPLE.title} />
       <Field label="Where" defaultValue={SAMPLE.location} />
