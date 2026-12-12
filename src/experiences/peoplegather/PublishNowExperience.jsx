@@ -101,7 +101,7 @@ function PlanScreen(props) {
 
   return (
     <>
-      <h1 style={s.h1}>Plan a Gather.ing</h1>
+      <h1 style={s.h1}>Plan a Gather<span style={{ color: PG.primary }}>.</span>ing</h1>
       <p style={s.sub}>What's happening, where, and when could it be?</p>
 
       <Field label="What" value={title} onChange={setTitle} placeholder="Board games, a walk around the lake…" />
